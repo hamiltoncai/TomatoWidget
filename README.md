@@ -19,13 +19,12 @@ macOS 桌面番茄钟插件，基于 [Übersicht](http://tracesof.net/uebersicht
 | 文件 | 说明 |
 |------|------|
 | `pomodoro.widget.jsx` | 番茄钟主插件 |
-| `ip-address.widget/index.coffee` | 附带示例：显示 en0 IP 地址，支持拖动 |
 
 ## 安装
 
 1. 安装并启动 [Übersicht](http://tracesof.net/uebersicht/)
 2. 打开 Übersicht 的 widgets 文件夹（菜单栏 → Open Widgets Folder）
-3. 将本仓库中的 `pomodoro.widget.jsx` 和 `ip-address.widget` 文件夹复制到该目录
+3. 将本仓库中的 `pomodoro.widget.jsx` 复制到该目录
 4. 在 Übersicht 菜单中点击 **Refresh All Widgets**
 
 ## 使用
@@ -42,8 +41,8 @@ macOS 桌面番茄钟插件，基于 [Übersicht](http://tracesof.net/uebersicht
 
 ## 位置记忆
 
-番茄钟和 IP 地址 widget 都支持鼠标拖动。拖动后的位置会自动保存到浏览器的 `localStorage`，重启 Übersicht 后恢复。
+番茄钟支持鼠标拖动。拖动后的位置会自动保存到浏览器的 `localStorage`，重启 Übersicht 后恢复。
 
 ## 位置调整
 
-如需手动修改初始位置，可编辑对应 widget 文件中的 `className` / `style` 部分的 `top` / `right` 值。
+如需手动修改初始位置，可编辑 `pomodoro.widget.jsx` 中 `className` 部分的 `top` / `right` 值。
