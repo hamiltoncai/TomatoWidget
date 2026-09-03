@@ -41,7 +41,9 @@ macOS 桌面番茄钟插件，基于 [Übersicht](http://tracesof.net/uebersicht
 
 ## 位置记忆
 
-番茄钟支持鼠标拖动。拖动后的位置会自动保存到浏览器的 `localStorage`，重启 Übersicht 后恢复。
+番茄钟支持鼠标拖动。拖动后的位置以**百分比偏移**的形式自动保存到浏览器的 `localStorage`，重启 Übersicht 后恢复。
+
+使用百分比偏移的好处：在连接多台分辨率不同的显示器时，widget 会自动根据当前屏幕大小计算位置，避免被拖到屏幕可视范围之外。
 
 ## 位置调整
 

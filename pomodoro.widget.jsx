@@ -6,7 +6,8 @@ export const refreshFrequency = false;
 
 const WORK_PRESETS = [15, 30, 45];
 const DEFAULT_BREAK_MINUTES = 5;
-const POSITION_KEY = "pomodoro-widget-position";
+const POSITION_KEY = "pomodoro-widget-position-v2";
+const POSITION_KEY_LEGACY = "pomodoro-widget-position";
 
 // 播放提示音
 const playAlarm = () => {
@@ -61,16 +62,36 @@ let dispatchRef = null;
 let timerIntervalId = null;
 let alertIntervalId = null;
 
-// 拖动位置
-let position = { x: 0, y: 0 };
+// 拖动位置（使用百分比偏移，适配多显示器不同分辨率）
+let position = { xPct: 0, yPct: 0 };
 let isDragging = false;
-let dragStart = { x: 0, y: 0, posX: 0, posY: 0 };
+let dragStart = { x: 0, y: 0, posXPct: 0, posYPct: 0 };
 let cardEl = null;
+let resizeHandler = null;
 
 const loadPosition = () => {
   try {
     const saved = localStorage.getItem(POSITION_KEY);
-    if (saved) position = JSON.parse(saved);
+    if (saved) {
+      position = JSON.parse(saved);
+      return;
+    }
+
+    // 兼容旧版本：像素偏移转换为百分比偏移
+    const legacy = localStorage.getItem(POSITION_KEY_LEGACY);
+    if (legacy) {
+      const { x, y } = JSON.parse(legacy);
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      if (vw && vh) {
+        position = {
+          xPct: (x / vw) * 100,
+          yPct: (y / vh) * 100,
+        };
+        localStorage.removeItem(POSITION_KEY_LEGACY);
+        savePosition();
+      }
+    }
   } catch (err) {
     console.error("读取位置失败:", err);
   }
@@ -82,6 +103,31 @@ const savePosition = () => {
   } catch (err) {
     console.error("保存位置失败:", err);
   }
+};
+
+// 将 widget 强制限制在当前屏幕可视范围内
+const clampPosition = () => {
+  if (!cardEl) return;
+  const rect = cardEl.getBoundingClientRect();
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+
+  if (!vw || !vh || !rect.width || !rect.height) return;
+
+  const halfW = rect.width / 2;
+  const halfH = rect.height / 2;
+
+  // left = vw * (0.5 + xPct/100) - halfW >= 0
+  // right = vw * (0.5 + xPct/100) + halfW <= vw
+  const minXPct = (halfW / vw - 0.5) * 100;
+  const maxXPct = (0.5 - halfW / vw) * 100;
+  const minYPct = (halfH / vh - 0.5) * 100;
+  const maxYPct = (0.5 - halfH / vh) * 100;
+
+  position = {
+    xPct: Math.max(minXPct, Math.min(maxXPct, position.xPct)),
+    yPct: Math.max(minYPct, Math.min(maxYPct, position.yPct)),
+  };
 };
 
 const showNotification = (title, message) => {
@@ -96,8 +142,8 @@ const updateRootPosition = () => {
   if (!cardEl) return;
   const root = cardEl.parentNode;
   if (!root) return;
-  root.style.left = `calc(50% + ${position.x}px)`;
-  root.style.top = `calc(50% + ${position.y}px)`;
+  root.style.left = `calc(50% + ${position.xPct}%)`;
+  root.style.top = `calc(50% + ${position.yPct}%)`;
 };
 
 const startDrag = (e) => {
@@ -105,8 +151,8 @@ const startDrag = (e) => {
   dragStart = {
     x: e.clientX,
     y: e.clientY,
-    posX: position.x,
-    posY: position.y,
+    posXPct: position.xPct,
+    posYPct: position.yPct,
   };
   document.addEventListener("mousemove", onDrag);
   document.addEventListener("mouseup", stopDrag);
@@ -115,9 +161,14 @@ const startDrag = (e) => {
 
 const onDrag = (e) => {
   if (!isDragging) return;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  if (!vw || !vh) return;
+  const deltaXPct = ((e.clientX - dragStart.x) / vw) * 100;
+  const deltaYPct = ((e.clientY - dragStart.y) / vh) * 100;
   position = {
-    x: dragStart.posX + (e.clientX - dragStart.x),
-    y: dragStart.posY + (e.clientY - dragStart.y),
+    xPct: dragStart.posXPct + deltaXPct,
+    yPct: dragStart.posYPct + deltaYPct,
   };
   updateRootPosition();
 };
@@ -127,6 +178,8 @@ const stopDrag = () => {
   document.removeEventListener("mousemove", onDrag);
   document.removeEventListener("mouseup", stopDrag);
   if (cardEl) cardEl.classList.remove("dragging");
+  clampPosition();
+  updateRootPosition();
   savePosition();
 };
 
@@ -238,6 +291,13 @@ export const initialState = state;
 export const init = (dispatch) => {
   dispatchRef = dispatch;
   loadPosition();
+
+  if (resizeHandler) window.removeEventListener("resize", resizeHandler);
+  resizeHandler = () => {
+    clampPosition();
+    updateRootPosition();
+  };
+  window.addEventListener("resize", resizeHandler);
 };
 
 export const updateState = (event, prevState) => {
@@ -526,7 +586,7 @@ export const render = (props, dispatch) => {
 
   return (
     <div
-      ref={(el) => { cardEl = el; updateRootPosition(); }}
+      ref={(el) => { cardEl = el; if (!isDragging) clampPosition(); updateRootPosition(); }}
       className={`card ${state.alert ? "alert" : ""}`}
     >
       <div className="drag-handle" onMouseDown={startDrag} />
